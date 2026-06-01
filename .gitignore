@@ -1,0 +1,33 @@
+# ==========================================
+# FastAPIProject secrets
+# ==========================================
+FastAPIProject/config/config.py
+FastAPIProject/config/config.example.py
+FastAPIProject/config/*.json
+FastAPIProject/test*.py
+FastAPIProject/.qoder/
+FastAPIProject/temp/
+FastAPIProject/logs/
+FastAPIProject/__pycache__/
+FastAPIProject/*.py[cod]
+FastAPIProject/*.egg-info/
+
+# ==========================================
+# Frontend
+# ==========================================
+vue-admin-template-master/node_modules/
+vue-admin-template-master/dist/
+vue-admin-template-master/.env.development
+vue-admin-template-master/.env.production
+vue-admin-template-master/.env.staging
+vue-admin-template-master/package-lock.json
+
+# ==========================================
+# OS / IDE
+# ==========================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

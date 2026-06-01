@@ -1,0 +1,1175 @@
+<template>
+  <div class="poster-generator-container">
+    <el-card class="main-card" shadow="never">
+      <!-- 头部区域 -->
+      <div class="header">
+        <h1>AI 医药广告图片智能生成器</h1>
+        <p class="subtitle">输入产品信息，选择风格，一键生成专业级医药海报</p>
+      </div>
+
+      <el-form
+        :model="form"
+        :rules="rules"
+        ref="posterForm"
+        label-position="top"
+        @submit.native.prevent="handleSubmit"
+        class="poster-form"
+      >
+
+        <!-- 标签页：表单模式 / 自定义提示词模式 -->
+        <el-tabs v-model="activeTab" class="prompt-tabs">
+          <!-- 表单模式 -->
+          <el-tab-pane label="表单模式" name="form">
+            <!-- 使用栅格系统实现宽屏横向布局：左中右三栏 -->
+            <el-row :gutter="24" class="form-row">
+              <!-- 第一栏：产品核心信息 -->
+              <el-col :xs="24" :sm="24" :md="12" :lg="8" class="form-col">
+                <el-card class="form-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-goods"></i> 产品核心信息</span>
+                  </div>
+                  <el-form-item label="产品名称" prop="productName">
+                    <el-input v-model="form.productName" placeholder="例如：小柴胡颗粒" clearable></el-input>
+                  </el-form-item>
+                  <el-form-item label="公司名称" prop="companyName">
+                    <el-input v-model="form.companyName" placeholder="例如：四川彩虹制药" clearable></el-input>
+                  </el-form-item>
+                  <el-form-item label="核心功效/卖点" prop="coreBenefit">
+                    <el-input v-model="form.coreBenefit" placeholder="例如：解表散热，疏肝和胃" clearable></el-input>
+                  </el-form-item>
+                </el-card>
+              </el-col>
+
+              <!-- 第二栏：视觉风格设定 -->
+              <el-col :xs="24" :sm="24" :md="12" :lg="8" class="form-col">
+                <el-card class="form-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-picture-outline"></i> 视觉风格设定</span>
+                  </div>
+                  <el-form-item label="整体风格" prop="styleKeywords">
+                    <el-select 
+                      v-model="form.styleKeywords" 
+                      placeholder="请选择风格" 
+                      @change="(val) => handleOptionChange('style', val)"
+                      style="width: 100%;">
+                      <el-option 
+                        v-for="option in styleOptions" 
+                        :key="option.value"
+                        :label="option.label" 
+                        :value="option.value">
+                      </el-option>
+                      <!-- 保留自定义选项 -->
+                      <el-option label="自定义风格..." value="custom"></el-option>
+                    </el-select>
+                    <el-input v-if="form.styleKeywords === 'custom'" v-model="form.customStyle" placeholder="输入自定义风格..." style="margin-top: 10px;"></el-input>
+                  </el-form-item>
+                  <el-form-item label="色彩基调" prop="colorTone">
+                    <el-select 
+                      v-model="form.colorTone" 
+                      placeholder="请选择色调" 
+                      @change="(val) => handleOptionChange('color', val)"
+                      style="width: 100%;">
+                      <!-- 循环渲染色调选项 -->
+                      <el-option 
+                        v-for="option in colorOptions" 
+                        :key="option.value"
+                        :label="option.label" 
+                        :value="option.value">
+                      </el-option>
+                      <!-- 保留自定义选项 -->
+                      <el-option label="自定义色调..." value="custom"></el-option>
+                    </el-select>
+                    <el-input v-if="form.colorTone === 'custom'" v-model="form.customColor" placeholder="输入自定义色调..." style="margin-top: 10px;"></el-input>
+                  </el-form-item>
+                </el-card>
+              </el-col>
+
+              <!-- 第三栏：剧情与元素 -->
+              <el-col :xs="24" :sm="24" :md="12" :lg="8" class="form-col">
+                <el-card class="form-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-edit-outline"></i> 剧情与元素 (可选)</span>
+                  </div>
+                  <el-form-item label="场景/人物剧情">
+                    <el-select 
+                      v-model="form.sceneDescription" 
+                      placeholder="请选择剧情" 
+                      @change="(val) => handleOptionChange('scene', val)"
+                      style="width: 100%;">
+                      <!-- 默认空选项 -->
+                      <el-option label="-- 无特定剧情 (仅展示产品) --" value=""></el-option>
+                      <!-- 循环渲染场景选项 -->
+                      <el-option 
+                        v-for="option in sceneOptions" 
+                        :key="option.value"
+                        :label="option.label" 
+                        :value="option.value">
+                      </el-option>
+                      <!-- 保留自定义选项 -->
+                      <el-option label="自定义剧情..." value="custom"></el-option>
+                    </el-select>
+                    <el-input v-if="form.sceneDescription === 'custom'" v-model="form.customScene" type="textarea" :rows="2" placeholder="描述你想要的剧情或人物动作..." style="margin-top: 10px;"></el-input>
+                  </el-form-item>
+                  <el-form-item label="广告元素/道具点缀">
+                    <el-input v-model="form.adElements" placeholder="例如：体温计，草本植物，特价甩卖等"></el-input>
+                  </el-form-item>
+                </el-card>
+              </el-col>
+            </el-row>
+
+            <el-row :gutter="24" class="form-row">
+              <!-- 第一栏：图片比例 -->
+              <el-col :xs="24" :sm="24" :md="12" :lg="8" class="form-col">
+                <el-card class="form-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-rank"></i> 图片比例</span>
+                  </div>
+                  <el-form-item label="选择画面比例" prop="aspectRatio">
+                    <el-select 
+                      v-model="form.aspectRatio" 
+                      placeholder="请选择比例" 
+                      style="width: 100%;"
+                      @change="(val) => handleOptionChange('aspectRatio', val)"
+                    >
+                      <el-option 
+                        v-for="option in aspectRatioOptions" 
+                        :key="option.value" 
+                        :label="option.label" 
+                        :value="option.value">
+                      </el-option>
+                    </el-select>
+                  </el-form-item>
+                </el-card>
+              </el-col>
+
+              <!-- 第二栏：图片像素 -->
+              <el-col :xs="24" :sm="24" :md="12" :lg="8" class="form-col">
+                <el-card class="form-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-full-screen"></i> 图片分辨率</span>
+                  </div>
+                  <el-form-item label="选择像素大小" prop="resolution">
+                    <el-select 
+                      v-model="form.resolution" 
+                      placeholder="请选择像素" 
+                      style="width: 100%;"
+                      @change="(val) => handleOptionChange('resolution', val)"
+                    >
+                      <el-option 
+                        v-for="option in resolutionOptions" 
+                        :key="option.value" 
+                        :label="option.label" 
+                        :value="option.value">
+                      </el-option>
+                    </el-select>
+                  </el-form-item>
+                </el-card>
+              </el-col>
+            </el-row>
+
+            <el-row :gutter="24" class="form-row">
+              <el-col :span="24">
+                <el-card class="form-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-brush"></i> 自由创作区 (可选)</span>
+                  </div>
+                  <el-form-item label="输入任何你想要的元素">
+                    <el-input 
+                      v-model="form.otherRequirements" 
+                      type="textarea" 
+                      :rows="5"
+                      placeholder="直接描述：例如 '背景是未来城市'、'画面充满光斑'、'产品周围有发光粒子' 等..."
+                      clearable
+                    ></el-input>
+                  </el-form-item>
+                </el-card>
+              </el-col>
+            </el-row>
+
+            <!-- 图片上传区域：独立一行，左右布局 -->
+            <el-row :gutter="24" class="image-row">
+              <!-- 参考图 -->
+              <el-col :xs="24" :sm="24" :md="12" :lg="8">
+                <el-card class="image-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-camera"></i> 参考图 (风格控制，<span style="color: red; font-size:12px;">注意：刷新页面或打开请重新上传图片</span>)</span>
+                  </div>
+                  <!-- 标准列表形式上传 -->
+                  <el-upload
+                    class="upload-demo"
+                    action="#" 
+                    :auto-upload="false"
+                    :on-change="(file, fileList) => handleUpload(file, fileList, 'reference')"
+                    :on-remove="(file) => handleRemove(file, 'reference')"
+                    :file-list="referenceFileList"
+                    list-type="picture"
+                    :limit="3"
+                    :on-exceed="handleExceed"
+                  >
+                    <el-button size="small" type="primary">点击上传</el-button>
+                  </el-upload>
+                </el-card>
+              </el-col>
+
+              <!-- 产品图 -->
+              <el-col :xs="24" :sm="24" :md="12" :lg="8">
+                <el-card class="image-section" shadow="hover">
+                  <div slot="header">
+                    <span class="section-title"><i class="el-icon-picture"></i> 产品图 (主体替换，<span style="color: red; font-size:12px;">注意：刷新页面或打开请重新上传图片</span>)</span>
+                  </div>
+                  <!-- 标准列表形式上传 -->
+                  <el-upload
+                    class="upload-demo"
+                    action="#" 
+                    :auto-upload="false"
+                    :on-change="(file, fileList) => handleUpload(file, fileList, 'product')"
+                    :on-remove="(file) => handleRemove(file, 'product')"
+                    :file-list="productFileList"
+                    list-type="picture"
+                    :limit="3"
+                    :on-exceed="handleExceed"
+                  >
+                    <el-button size="small" type="primary">点击上传</el-button>
+                  </el-upload>
+                </el-card>
+              </el-col>
+            </el-row>
+          </el-tab-pane>
+
+          <!-- 自定义提示词模式 -->
+          <el-tab-pane label="自定义" name="customPrompt">
+            <el-card class="prompt-card" shadow="hover">
+              <div slot="header">
+                <span class="section-title"><i class="el-icon-edit"></i> 完整提示词编辑器</span>
+                <span style="font-size:12px; color:#909399; margin-left: 8px;">直接输入完整的英文提示词，AI将据此生成海报（优先级高于表单）</span>
+              </div>
+              <el-input
+                type="textarea"
+                v-model="form.fullPrompt"
+                :rows="10"
+                placeholder="例如：A professional pharmaceutical poster for 'Xiaochaihu Granules', C4D rendering, 8k resolution, minimalist design, warm beige and wood tones, a young mother caring for her sick child, product packaging on the table, soft lighting, high quality, medical advertising style"
+                class="full-prompt-textarea"
+              ></el-input>
+              <div class="prompt-tip">
+                <i class="el-icon-info"></i> 提示：如果填写了自定义提示词，将优先使用此提示词生成海报，表单中的配置将被忽略。
+              </div>
+            </el-card>
+          </el-tab-pane>
+        </el-tabs>
+
+        <!-- 提交按钮区域 -->
+        <div class="submit-button">
+          <el-button type="primary" native-type="submit" :loading="loading" size="large" style="width: 100%;" :disabled="loading">
+            <span v-if="!loading">立即生成</span>
+            <span v-else><i class="el-icon-loading"></i> 生成中...</span>
+          </el-button>
+        </div>
+      </el-form>
+
+      <!-- 结果展示区域：统一展示提示信息和图片 -->
+      <div v-if="resultMessage" class="result-section">
+        <el-card class="result-card" shadow="hover">
+          <div slot="header">
+            <span class="section-title">
+              <!-- 根据 resultType 动态切换图标 -->
+              <i v-if="resultType === 'success'" class="el-icon-success" style="color: #67C23A;"></i>
+              <i v-else-if="resultType === 'error'" class="el-icon-warning" style="color: #F56C6C;"></i>
+              <i v-else-if="resultType === 'loading'" class="el-icon-loading" style="color: #409EFF;"></i>
+              <i v-else class="el-icon-info" style="color: #909399;"></i>
+              操作反馈
+            </span>
+          </div>
+
+          <!-- 提示信息内容 -->
+          <div class="message-content">
+            <!-- 使用 v-html 以支持 message 中的 emoji 或简单标签 -->
+            <p :class="`message-text ${resultType}`" v-html="resultMessage"></p>
+          </div>
+
+          <!-- 图片展示区域：只有当图片存在且状态成功时才显示 -->
+          <div v-if="result_img_url && resultType === 'success'" class="image-container">
+            <img :src="result_img_url" alt="生成的海报" class="result-image" @error="handleImageError" />
+          </div>
+
+          <!-- 下载按钮：只有成功时才显示 -->
+          <div v-if="resultType === 'success'" class="download-button">
+            <el-button type="success" icon="el-icon-download" @click="handleDownload" size="medium">
+              下载海报
+            </el-button>
+          </div>
+        </el-card>
+      </div>
+     
+
+    </el-card>
+  </div>
+</template>
+
+<script>
+import * as DecodeUtils from '@/api/decode.js'
+
+export default {
+  name: "AI_Pharmacy_Poster_Generator",
+  data() {
+    return {
+      loading: false,
+      resultMessage: "",
+      resultType: 'info',
+      resultType: "",
+      manualParsing: false,
+      showManualDetail: false,
+      activeTab: 'form', // 当前激活的标签页：form / customPrompt
+      form: {
+        productName: "",
+        companyName: "",
+        coreBenefit: "",
+        // 注意：这里不再需要预先定义选项的value，只需要保留字段
+        styleKeywords: "",
+        customStyle: "",
+        colorTone: "",
+        customColor: "",
+        sceneDescription: "",
+        customScene: "",
+        adElements: "",
+        referenceImage: "",
+        productImage: "",
+        manualFile: null,
+        manualContent: "",
+        fullPrompt: "",
+        otherRequirements: "",
+        aspectRatio: "1:1", // 默认选中 1:1
+        resolution: "800*800" // 默认选中 800*800
+      },
+      manualParseResult: null, // 解析后的结构化数据
+      rules: {
+        productName: [{ required: true, message: "请输入产品名称", trigger: "blur" }],
+        companyName: [{ required: true, message: "请输入公司名称", trigger: "blur" }],
+        coreBenefit: [{ required: true, message: "请输入核心卖点", trigger: "blur" }],
+      },
+      referenceFileList: [
+       
+      ],
+      productFileList: [
+       
+      ],
+      styleOptions: [
+        { label: ' 电商海报 (高对比度)', value: '电商海报风, 医药专业感, 高对比度, 立体渲染' },
+        { label: ' C4D 渲染 (立体感强)', value: 'C4D渲染风格, 8k分辨率, 极简主义' },
+        { label: ' 扁平插画 (现代简约)', value: '扁平插画风格, 清新明亮, 矢量图' },
+        { label: ' 写实摄影 (高端大气)', value: '写实摄影风格, 柔和光线, 电影级质感' },
+        { label: ' 医疗科技 (专业严谨)', value: '医疗科技风格, 蓝色调, 分子结构背景' }
+      ],
+      // 2. 色调选项
+      colorOptions: [
+        { label: ' 森林健康 (深绿/白)', value: '主色调为深绿色（类似森林绿或墨绿）和白色。辅助色为金黄色（用于OTC标志和圆形人物头像），起到提亮和强调的作用，增加信任感。字体：标题字使用粗壮的无衬线黑体，笔画厚实有力，边缘带有白色描边和淡淡的投影，在绿色背景上醒目，具有强烈的广告感。药盒上的字体遵循标准药品包装规范，药名使用书法体或专用字体' },
+        { label: ' 温暖治愈 (米黄/木色)', value: '温暖的米黄色与木质纹理' },
+        { label: ' 冷静专业 (蓝绿/白)', value: '清新的蓝绿色与白色' },
+        { label: ' 活力促销 (橙/红)', value: '活力的橙色与红色' },
+        { label: ' 高端奢华 (黑金/深灰)', value: '高级的黑金与深灰' }
+      ],
+      // 3. 场景选项
+      sceneOptions: [
+        { label: ' 产品特写 (几何背景)', value: '药品包装盒实物或3D渲染置于正中偏下' },
+        { label: ' 温馨家庭 (妈妈照顾孩子)', value: '一位年轻的母亲照顾孩子，神情关切但温柔' },
+        { label: ' 专业推荐 (医生形象)', value: '一位穿着白大褂的医生微笑着推荐产品，背景是明亮的诊室' },
+        { label: ' 职场场景 (亚健康状态)', value: '一个上班族在办公室感到疲惫，手扶额头，桌上放着产品' }
+      ],
+      aspectRatioOptions: [
+        { label: '1:1 (正方形)', value: '1:1' },
+        { label: '4:3 (标准屏)', value: '4:3' },
+        { label: '16:9 (宽屏)', value: '16:9' },
+        { label: '9:16 (竖屏/手机)', value: '9:16' }
+      ],
+      // 2. 图片像素/分辨率选项
+      resolutionOptions: [
+        { label: '800 x 800 (标准)', value: '800*800' },
+        { label: '1024 x 1024 (高清)', value: '1024*1024' },
+        { label: '1280 x 720 (HD)', value: '1280*720' },
+        { label: '1920 x 1080 (FHD)', value: '1920*1080' }
+      ],
+      currentTaskId: null, 
+      isRestoringTask: false,
+      result_img_url: null
+    };
+  },
+  methods: {
+    saveToLocalStorage() {
+      try {
+        const cacheData = {
+          form: this.form,
+          // referenceFileList: this.referenceFileList,
+          // productFileList: this.productFileList,
+          activeTab: this.activeTab
+        };
+        localStorage.setItem('posterGeneratorCache', JSON.stringify(cacheData));
+        console.log('数据已缓存到 localStorage');
+      } catch (e) {
+        console.warn('无法写入 localStorage:', e);
+      }
+    },
+    restoreFromLocalStorage() {
+      try {
+        const cached = localStorage.getItem('posterGeneratorCache');
+        if (cached) {
+          const cacheData = JSON.parse(cached);
+          this.form = { ...this.form, ...cacheData.form };
+          if (cacheData.referenceFileList) this.referenceFileList = cacheData.referenceFileList;
+          if (cacheData.productFileList) this.productFileList = cacheData.productFileList;
+          
+          if (cacheData.activeTab) this.activeTab = cacheData.activeTab;
+
+          this.$message.info('检测到上次未提交的数据，已自动恢复');
+        }
+      } catch (e) {
+        console.error('读取缓存失败:', e);
+        // 读取失败则清空，防止报错
+        localStorage.removeItem('posterGeneratorCache');
+      }
+    },
+    clearCache() {
+      localStorage.removeItem('posterGeneratorCache');
+    },
+
+
+    handleOptionChange(type, val) {
+      if (val !== "custom") {
+        if (type === 'style') this.form.customStyle = "";
+        if (type === 'color') this.form.customColor = "";
+        if (type === 'scene') this.form.customScene = "";
+      }
+    },
+    handleStyleChange(val) {
+      if (val !== "custom") this.form.customStyle = "";
+    },
+    handleColorChange(val) {
+      if (val !== "custom") this.form.customColor = "";
+    },
+    handleSceneChange(val) {
+      if (val !== "custom") this.form.customScene = "";
+    },
+    
+
+
+    async handleSubmit() {
+      let valid = false;
+      await this.$refs.posterForm.validate((isValid) => {
+        valid = isValid;
+      });
+      if (!valid) {
+        this.resultMessage = "请检查表单填写是否正确！";
+        this.resultType = "error";
+        return;
+      }
+
+      let referenceImagesBase64 = [];
+      let productImagesBase64 = [];
+
+      try {
+        // 处理参考图
+        if (this.referenceFileList && this.referenceFileList.length > 0) {
+          referenceImagesBase64 = await this.convertFilesToBase64(this.referenceFileList);
+        } 
+        if (this.productFileList && this.productFileList.length > 0) {
+          productImagesBase64 = await this.convertFilesToBase64(this.productFileList);
+        } 
+      } catch (error) {
+        this.resultMessage = error.message;
+        this.resultType = "error";
+        return;
+      }
+      const finalFormData = {
+          productName: this.form.productName,
+          companyName: this.form.companyName,
+          coreBenefit: this.form.coreBenefit,
+          adElements: this.form.adElements,
+          aspectRatio: this.form.aspectRatio,
+          resolution: this.form.resolution,
+          styleKeywords: this.form.styleKeywords === 'custom' ? this.form.customStyle : this.form.styleKeywords,
+          colorTone: this.form.colorTone === 'custom' ? this.form.customColor : this.form.colorTone,
+          sceneDescription: this.form.sceneDescription === 'custom' ? this.form.customScene : this.form.sceneDescription,
+          otherRequirements: this.form.otherRequirements 
+      };
+
+      const requestData = {
+        referenceImage: referenceImagesBase64, 
+        productImage: productImagesBase64,
+        manualInfo: this.manualParseResult,
+        useCustomPrompt: this.activeTab === 'customPrompt' && !!this.form.fullPrompt,
+        formData: finalFormData
+      };
+
+      console.log("发送请求数据:", requestData);
+
+      try {
+        this.loading = true;
+        this.resultMessage = "正在生成海报...";
+        this.resultType = "loading";
+        this.currentTaskId = null;
+        this.isRestoringTask = false;
+        DecodeUtils.generate_image(requestData).then(response=>{
+          console.log(response)
+          const taskId = response.taskId
+          console.log(taskId)
+          if(!taskId){
+            throw new Error("服务器发生错误，未生成taskId")
+          }
+          this.currentTaskId = taskId;
+          this.saveTaskToStorage(taskId, 'processing');
+          this.clearPolling();
+          this.pollingTimer = setInterval(() => {
+            this.checkTaskStatus(taskId);
+          }, 2000);
+        })
+      } catch (error) {
+        this.loading = false;
+        this.resultMessage = `请求失败: ${error.message}`;
+        this.resultType = "error";
+      }
+    },
+
+    saveTaskToStorage(taskId, status) {
+      try {
+        const taskData = {
+          taskId,
+          status,
+          timestamp: new Date().getTime()
+        };
+        localStorage.setItem('posterGeneratorTask', JSON.stringify(taskData));
+      } catch (e) {
+        console.warn('无法保存任务到 localStorage:', e);
+      }
+    },
+
+    removeTaskFromStorage() {
+      localStorage.removeItem('posterGeneratorTask');
+    },
+
+    async checkTaskStatus(taskId) {
+      try {
+        DecodeUtils.get_status(taskId).then(response => {
+          const data = response;
+          console.log("当前任务状态:", data);
+
+          if (data.status === "processing" || data.status === "PENDING") {
+            this.resultMessage = "正在生成中，请稍候...";
+            this.resultType = "loading";
+          }
+
+          this.clearPolling();
+          this.removeTaskFromStorage();
+
+          if (data.status === "completed" || data.status === "success") { // 兼容 success
+            this.loading = false;
+            this.resultMessage = "海报生成成功！";
+            this.resultType = "success";
+            this.result_img_url = data.result;
+          } 
+          else if (data.status === "failed" || data.status === "error" || data.status.includes("err")) {
+            this.loading = false;
+            this.resultMessage = `任务失败：${data.result || '生成出错'}`;
+            this.resultType = "error";
+            this.result_img_url = null;
+          } 
+          else {
+            this.loading = false;
+            this.resultMessage = `任务异常终止：未知状态 [${data.status}]`;
+            this.resultType = "error";
+            this.result_img_url = null;
+          }
+
+        }).catch(err => {
+          this.clearPolling();
+          this.removeTaskFromStorage();
+          this.loading = false;
+          this.resultMessage = "网络请求异常，轮询已停止";
+          this.resultType = "error";
+        });
+      } catch (error) {
+        // 这里的 catch 通常是代码语法错误，但也强制停止
+        this.clearPolling();
+        console.error(error);
+      }
+    },
+
+
+    handleDownload() {
+      if (!this.result_img_url) {
+        this.$message.warning('暂无图片可下载');
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = this.result_img_url;
+      const fileName = this.result_img_url.split('/').pop().split('?')[0] || 'AI_海报生成结果.jpg';
+      link.download = fileName; 
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      this.$message.success('下载开始！');
+    },
+
+    clearPolling() {
+      if (this.pollingTimer) {
+        clearInterval(this.pollingTimer);
+        this.pollingTimer = null;
+      }
+    },
+
+
+    convertFilesToBase64(fileList) {
+      const validFiles = fileList
+        .map(file => file.raw) 
+        .filter(rawFile => rawFile instanceof File); 
+
+      if (validFiles.length === 0) {
+        return Promise.resolve([]);
+      }
+
+      return new Promise((resolve, reject) => {
+        const base64Array = [];
+        let completedCount = 0;
+
+        validFiles.forEach(file => {
+          const reader = new FileReader();
+
+          reader.onload = (e) => {
+            base64Array.push(e.target.result);
+            completedCount++;
+
+            if (completedCount === validFiles.length) {
+              resolve(base64Array);
+            }
+          };
+
+          reader.onerror = () => {
+            reject(new Error("文件读取失败"));
+          };
+
+          reader.readAsDataURL(file);
+        });
+      });
+    },
+
+    handleUpload(file, fileList, type) {
+      if (type === 'reference') {
+        this.referenceFileList = fileList;
+      } else if (type === 'product') {
+        this.productFileList = fileList;
+      }
+    },
+
+    handleRemove(file, type) {
+      if (type === 'reference') {
+        this.referenceFileList = this.referenceFileList.filter(f => f.uid !== file.uid);
+      } else if (type === 'product') {
+        this.productFileList = this.productFileList.filter(f => f.uid !== file.uid);
+      }
+      console.log(`移除了 ${type} 中的文件:`, file.name);
+    },
+    handleExceed(files, fileList) {
+      this.$message.warning(`当前限制选择 3 个文件`);
+    },
+    restoreTaskStatus() {
+      try {
+        const taskData = localStorage.getItem('posterGeneratorTask');
+        if (taskData) {
+          const { taskId, status } = JSON.parse(taskData);
+          this.currentTaskId = taskId;
+          
+          // 如果任务之前处于进行中状态，自动开始轮询
+          if (status === 'processing' || status === 'PENDING') {
+            this.isRestoringTask = true;
+            this.loading = true;
+            this.resultMessage = "检测到上一次生成任务，正在恢复状态...";
+            this.resultType = "loading";
+            
+            // 清除可能存在的旧轮询，开启新轮询
+            this.clearPolling();
+            this.pollingTimer = setInterval(() => {
+              this.checkTaskStatus(taskId);
+            }, 2000);
+          }
+        }
+      } catch (e) {
+        console.error('恢复任务状态失败:', e);
+        localStorage.removeItem('posterGeneratorTask');
+      }
+    },
+  },
+  mounted() {
+      // 1. 尝试恢复数据
+      this.restoreFromLocalStorage();
+      this.restoreTaskStatus();
+      this.$watch('form', function() {
+        this.saveToLocalStorage();
+      }, { deep: true }); // deep: true 表示深度监听嵌套对象的变化
+      
+      // 注意：文件列表也需要监听
+      this.$watch('referenceFileList', function() {
+        this.saveToLocalStorage();
+      }, { deep: true });
+      
+      this.$watch('productFileList', function() {
+        this.saveToLocalStorage();
+      }, { deep: true });
+      
+      this.$watch('activeTab', function() {
+        this.saveToLocalStorage();
+      });
+    },
+};
+</script>
+
+<style scoped>
+/* 全局宽屏风格 */
+.poster-generator-container {
+  font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(135deg, #f0f4fa 0%, #d9e2ef 100%);
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.main-card {
+  max-width: 1400px;
+  margin: 0 auto;
+  border-radius: 20px;
+  box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.15);
+  background: #ffffff;
+}
+
+/* 头部样式 */
+.header {
+  text-align: center;
+  margin-bottom: 32px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #eef2f6;
+}
+
+.header h1 {
+  font-size: 28px;
+  font-weight: 600;
+  background: linear-gradient(120deg, #1e3c72, #2a5298);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  color: #5a6874;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+}
+
+/* 说明书卡片样式 */
+.manual-row {
+  margin-bottom: 24px;
+}
+
+.manual-card {
+  border-radius: 16px;
+  border: 1px solid #e9ecef;
+  background: #fefdf7;
+}
+
+/* 标签页样式 */
+.prompt-tabs {
+  margin-top: 8px;
+  margin-bottom: 24px;
+}
+
+.prompt-tabs /deep/ .el-tabs__header {
+  background: #f8fafc;
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 20px;
+}
+
+.prompt-tabs /deep/ .el-tabs__nav-wrap::after {
+  height: 0;
+}
+
+.prompt-tabs /deep/ .el-tabs__item {
+  font-size: 15px;
+  font-weight: 500;
+  padding: 0 24px;
+  border-radius: 20px;
+  transition: all 0.2s;
+}
+
+.prompt-tabs /deep/ .el-tabs__item.is-active {
+  background: #4a90e2;
+  color: white;
+}
+
+.prompt-card {
+  border-radius: 16px;
+  border: 1px solid #e9ecef;
+}
+
+.full-prompt-textarea /deep/ textarea {
+  font-family: monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: 12px;
+}
+
+.prompt-tip {
+  margin-top: 12px;
+  padding: 8px 12px;
+  background: #eef2fa;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #4a90e2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 表单行间距 */
+.form-row {
+  margin-bottom: 24px;
+}
+
+.form-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-section,
+.image-section {
+  height: 100%;
+  border-radius: 16px;
+  transition: all 0.2s ease;
+  border: 1px solid #e9ecef;
+}
+
+.form-section /deep/ .el-card__header,
+.image-section /deep/ .el-card__header,
+.manual-card /deep/ .el-card__header,
+.prompt-card /deep/ .el-card__header {
+  background: #f8fafc;
+  border-bottom: 1px solid #e9ecef;
+  padding: 12px 20px;
+  font-weight: 500;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2c3e50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-title i {
+  font-size: 18px;
+  color: #4a90e2;
+}
+
+/* 图片上传卡片独立样式 */
+.image-row {
+  margin: 16px 0 0;
+}
+
+.image-uploader,
+.document-uploader {
+  width: 100%;
+  border: 2px dashed #cbd5e1;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: #fafcff;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.image-uploader:hover,
+.document-uploader:hover {
+  border-color: #4a90e2;
+  background: #f0f7ff;
+}
+
+.upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 0;
+}
+
+.uploader-icon {
+  font-size: 42px;
+  color: #9aaebf;
+  margin-bottom: 10px;
+}
+
+.upload-text {
+  font-size: 13px;
+  color: #5f7f9e;
+}
+
+.upload-tip {
+  font-size: 11px;
+  color: #a0b3c4;
+  margin-top: 6px;
+}
+
+.image-preview {
+  max-width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.file-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: #eef2fa;
+  border-radius: 12px;
+}
+
+.file-info i {
+  font-size: 28px;
+  color: #4a90e2;
+}
+
+.file-info span {
+  flex: 1;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.remove-file {
+  color: #f56c6c;
+}
+
+.parsing-status {
+  margin-top: 0;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #4a90e2;
+  background: #eef2fa;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.parse-result {
+  margin-top: 0;
+  padding: 12px 16px;
+  background: #e9f9ef;
+  border-radius: 12px;
+  font-size: 13px;
+  color: #1f8b4c;
+}
+
+.manual-detail {
+  margin-top: 12px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #4a5568;
+}
+
+.manual-detail p {
+  margin: 6px 0;
+  line-height: 1.4;
+}
+
+/* 提交按钮 */
+.submit-button {
+  margin-top: 16px;
+  margin-bottom: 20px;
+}
+
+.submit-button .el-button {
+  height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 40px;
+  background: linear-gradient(90deg, #4a90e2, #5fa3ee);
+  border: none;
+  box-shadow: 0 8px 18px rgba(74, 144, 226, 0.3);
+  transition: all 0.2s;
+}
+
+.submit-button .el-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 22px rgba(74, 144, 226, 0.4);
+}
+
+.submit-button .el-button.is-disabled {
+  background: #a0c4f0;
+  opacity: 0.7;
+}
+
+/* 结果提示块 */
+#result {
+  margin-top: 20px;
+  padding: 16px 20px;
+  border-radius: 40px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  animation: fadeInUp 0.3s ease;
+}
+
+.success {
+  background: #e9f9ef;
+  color: #1f8b4c;
+  border: 1px solid #b9e6c9;
+}
+
+.error {
+  background: #feefef;
+  color: #c23d3d;
+  border: 1px solid #fbc4c4;
+}
+
+.loading {
+  background: #eef2fa;
+  color: #4a90e2;
+  border: 1px solid #cdddec;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 响应式优化 */
+@media (max-width: 992px) {
+  .poster-generator-container {
+    padding: 16px;
+  }
+  .form-col {
+    margin-bottom: 20px;
+  }
+  .image-row {
+    flex-direction: column;
+  }
+}
+
+
+.result-section {
+  margin-top: 24px;
+  animation: fadeInUp 0.4s ease;
+}
+
+.result-card {
+  border-radius: 16px;
+  border: 1px solid #e9ecef;
+  background: #fff;
+}
+
+.result-card /deep/ .el-card__header {
+  background: #f8fafc;
+  border-bottom: 1px solid #e9ecef;
+  padding: 16px 20px;
+}
+
+.image-container {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0;
+  background: #f9fafb;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.result-image {
+  max-width: 100%;
+  max-height: 600px; /* 限制最大高度，防止图片过大撑开页面 */
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.download-button {
+  text-align: center;
+  padding-bottom: 10px;
+}
+
+.download-button .el-button {
+  width: 200px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.2);
+}
+
+.download-button .el-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(103, 194, 58, 0.3);
+}
+
+.message-content {
+  padding: 10px 0;
+  text-align: center;
+}
+
+.message-text {
+  font-size: 15px;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 8px;
+  display: inline-block;
+}
+
+/* 不同状态的颜色 */
+.message-text.success {
+  color: #67C23A;
+  background: #f0f9eb;
+}
+.message-text.error {
+  color: #F56C6C;
+  background: #fef0f0;
+}
+.message-text.loading {
+  color: #409EFF;
+  background: #ecf5ff;
+}
+
+/* 图片和按钮的原有样式（保持不变） */
+.image-container {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0;
+  background: #f9fafb;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+
+.result-image {
+  max-width: 100%;
+  max-height: 600px;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.download-button {
+  text-align: center;
+  padding-bottom: 10px;
+}
+</style>
